@@ -1,0 +1,112 @@
+# TopoZero: prototipo passi 1 e 2
+
+Questo è il prototipo dei primi due passi del piano: la baseline Gumbel MuZero su LightZero e lo slow loop topologico offline sul grafo di reachability, con il confronto fra gate trovati e porte vere. Riferimento: `Topological_MuZero_compilato.pdf`, cap. 6.1, 7, 8.2, 8.3 e 11.
+
+## Struttura
+
+```
+topozero/
+  envs/gridworld.py            four_rooms (b0=1,b1=1, 4 porte) · two_rooms (b1=0, 1 porta) · ring (b1=1, 0 porte)
+  topology/replay_graph.py     grafo tabulare (oracolo) e grafo a landmark FPS nel latente + archi di transizione
+  topology/persistence.py      F1: edge filtration per diffusion distance -> H0 -> regioni/gate
+                               F2: Rips sulla metrica geodetica (hop) -> H1 -> classi di percorso
+                               controllo: Rips sul latente euclideo grezzo
+  topology/metrics.py          gate precision/recall/F1 (tolleranza 1 cella), purezza delle regioni
+  agent/                       Gumbel MuZero minimale in PyTorch (search leggibile, hook root_logit_bias per il passo 4)
+lightzero/
+  gridworld_lightzero_env.py   env DI-engine; gli env di collect salvano ogni transizione (= replay buffer)
+  gridworld_gumbel_muzero_config.py   Gumbel MuZero + SSL consistency (nucleo di EZ-V2), checkpoint ogni 1000 iter
+scripts/
+  sanity_random_walk.py        slow loop su replay casuale, tutti i layout, 5 seed
+  analyze_lightzero.py         slow loop su ogni checkpoint di un run LightZero (target encoder)
+  summarize.py, train_minimal.py
+results/                       json + figure (gates_final.png) dei run sotto
+```
+
+## Scelte di metodo (dal report)
+
+- **Topologia sul grafo di reachability e non sul vettore latente.** Il latente serve solo a decidere quali stati coincidono (landmark). La metrica viene dagli archi di transizione.
+- **Niente PH sull'albero MCTS**, perché un albero ha H1 = 0.
+- **Gate da H0 con diffusion distance.** Dentro una stanza celle vicine hanno profili di diffusione quasi uguali, mentre attraverso una porta cambiano di colpo. La scala τ* è il gap relativo più largo fra le death H0, che deve superare 2× l'arco mediano: senza gap c'è una sola regione, come nel ring. Le regioni piccole (meno del 5% dei nodi) sono le celle-porta. Il quarto gate del four-rooms non uccide una barra H0, perché chiude il ciclo. Per questo i gate si leggono dal taglio fra regioni e non solo dalle death edge.
+- **H1 dal Rips geodetico** con persistenza > 2.5 hop. I quadrati della griglia hanno persistenza 1 e un arco mancante ne dà 2, mentre un anello vero ne ha 6–9.
+- **H0 essenziale.** Le componenti mai collegate nel replay vengono trattate come lacune di copertura e non come stanze: l'analisi gira sulla componente connessa più grande (LCC).
+- **Grafo "replay + rollout immaginati".** Per ogni stato visitato e ogni azione si calcola s' = g(h(o), a). Lo stato successivo è il visitato con proiezione SSL più vicina, nello stesso spazio della consistency loss di EfficientZero. Da qui viene anche una misura diretta di fedeltà del world model: l'accuratezza del next-state.
+- **Target encoder** (`target_model` del checkpoint) per i landmark, come nel cap. 6.1.
+
+## Risultati
+
+### 1. Sanity check: replay da random walk, 5 seed (`python scripts/sanity_random_walk.py`)
+
+| layout | episodi | copertura | b0 (stanze) | b1 | gate F1 | purezza |
+|---|---|---|---|---|---|---|
+| four_rooms | 50 / 200 | 1.00 | 4 in 5/5 | 1 in 5/5 | 1.00 | 1.00 |
+| two_rooms | 10 / 50 / 200 | 1.00 | 2 in 5/5 | 0 in 5/5 | 1.00 | 1.00 |
+| ring | 50 / 200 | 1.00 | 1 in 5/5 (nessun gate, corretto) | 1 in 5/5 | 1.00 | 1.00 |
+| four_rooms | 10 | 0.90 | 4,4,1,4,1 | 0 | 0.51 | 0.75 |
+
+Con copertura completa la pipeline ritrova esattamente porte, numero di stanze e anello in tutti i layout, ring compreso come controllo negativo (nessun falso gate). Con copertura parziale l'anello non è ancora chiuso nei dati e infatti H1 = 0. È il problema "buco ambientale contro buco di campionamento" del cap. 6.1. Il tempo della PH è fra 2 e 10 ms per grafo, fino a circa 0.3 s con 104 nodi e t = 52 a CPU condivisa.
+
+### 2. Baseline LightZero Gumbel MuZero + SSL, 8 simulazioni, seed 0
+
+I run si sono fermati a circa 11k step su 30k pianificati, perché il learner di LightZero su CPU a 1 thread scende a circa 3 s/iter quando il buffer cresce.
+
+- **two_rooms:** successo in eval 0 → 0.25 → 0.62 (8 episodi).
+- **four_rooms** (anche con 4 simulazioni): successo 0 fino a 11k step. Il 57% delle transizioni sono urti contro i muri.
+
+### 3. Slow loop sui checkpoint (iter 2000, circa 8k transizioni)
+
+| | two_rooms (agente al 62%) | four_rooms (agente allo 0%) |
+|---|---|---|
+| tabular (oracolo) | b0=2, b1=0, **gate F1 1.00** | LCC = 40% dei nodi (7 componenti), nessun gate |
+| landmark (latente target + replay, **senza ground truth**) | b0=2, b1=0, **gate F1 1.00** | nessun gate, purezza 0.30 |
+| replay + imagined | b0=2, b1=0, F1 1.00, ma gate localizzati male (transizioni immaginate spurie) | nessun gate |
+| imagined (solo world model) | sovrasegmentato, b0=4, F1 0.67; accuratezza next-state **0.31** | accuratezza next-state 0.17 |
+| latent (Rips euclideo, controllo) | **non trova la porta**, F1 0 | b1 = 3 spurio |
+| Spearman (dist. latente, dist. geodetica) | 0.52 | 0.04 |
+
+Figure: `results/lz_*/gates_final.png`. JSON completi: `results/lz_*/topology_over_training.json`.
+
+## Cosa dicono i risultati
+
+1. Quando l'agente impara e il replay copre l'ambiente, la costruzione senza ground truth (landmark nel latente target + archi di replay) trova la porta vera. La PH sul latente grezzo invece non ci riesce. Questo conferma, su un caso piccolo, la scelta centrale del report.
+2. Il world model a 1 passo è ancora poco fedele (31% di accuratezza nel next-state). È proprio quello che dovrebbe migliorare la loss di consistenza topologica del passo 3 (RQ1), e ora c'è una metrica pronta per misurarlo.
+3. Il collo di bottiglia attuale non è la PH, che costa millisecondi, ma la copertura del replay on-policy. Senza esplorazione il grafo resta frammentato e i buchi di campionamento si confondono con quelli veri.
+4. Four-rooms non è ancora una baseline valida, perché la baseline non risolve il task. Prima di misurare R(B) nel passo 4 bisogna arrivarci.
+
+## Prossimi passi concreti
+
+- Far girare la baseline four-rooms fino a convergenza su GPU, o almeno su più core, con 3 seed e budget 2/4/8/16. Su questa macchina non era possibile.
+- Aggiungere esplorazione (eps-greedy in collect, già nel config LightZero, oppure RND) e verificare che la LCC del replay salga sopra il 90%.
+- Fare lo sweep su `t_diff`, numero di landmark e periodo di update, cioè RQ5.
+- Passo 3: loss di consistenza topologica fra grafo replay e grafo immaginato, solo dopo i punti sopra.
+
+## Uso in locale (rapido)
+
+```bash
+unzip topozero.zip && cd topozero
+bash setup_lightzero.sh ~/LightZero      # dipendenze + LightZero + patch
+bash run_all.sh                           # tutto su CPU
+CUDA=1 STEPS=100000 SEEDS="0 1 2" SIMS="2 4 8 16" LAYOUTS="four_rooms" bash run_all.sh   # GPU
+```
+
+Lo script senza LightZero (`scripts/sanity_random_walk.py`, `scripts/train_minimal.py`) richiede solo `requirements.txt`.
+Testato con Python 3.13, torch 2.15, numpy 2.5, LightZero @003772d. Con Python 3.10/3.11 la patch yapf non serve ma e' innocua.
+
+## Riproduzione (dettaglio)
+
+```bash
+pip install torch ripser gudhi networkx scipy matplotlib gymnasium minigrid
+# LightZero da sorgente (il sdist PyPI è rotto: manca requirements.txt)
+git clone https://github.com/opendilab/LightZero && cd LightZero && git checkout 003772d && pip install -e .
+pip install -U yapf          # Python >= 3.12: yapf 0.29 usa lib2to3, rimosso
+# Patch numpy 2.x nella Gumbel MuZero di LightZero:
+sed -i 's/list(pred_values)/list(np.asarray(pred_values).reshape(-1))/g' lzero/policy/gumbel_muzero.py
+
+cd topozero/lightzero
+python gridworld_gumbel_muzero_config.py --layout four_rooms --sims 8 --seed 0 --max_env_step 30000 [--cuda]
+cd .. && python scripts/analyze_lightzero.py lightzero/data_lz/four_rooms_gmz_ns8_ssl2.0_seed0 \
+          --layout four_rooms --out results/lz_four_rooms_ns8
+python scripts/summarize.py results/lz_*
+```
+
+Nota: EfficientZero V2 non è incluso in LightZero. Qui se ne usa il nucleo rilevante (Gumbel search a basso budget + SSL consistency) tramite la policy `gumbel_muzero`. I checkpoint (circa 200 MB per run) non sono copiati nella cartella del progetto. Le transizioni e i risultati invece sì.

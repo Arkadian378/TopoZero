@@ -1,0 +1,93 @@
+"""Baseline passo 1: Gumbel MuZero (+ SSL consistency, il nucleo di EfficientZero V2)
+in LightZero su GridWorld four-rooms/two-rooms/ring.
+
+Nota: EfficientZero V2 non e' incluso in LightZero (codice separato, Wang et al. 2024).
+Il suo nucleo per questo progetto (Gumbel search a basso budget + latent consistency)
+e' riprodotto qui con policy `gumbel_muzero` + `self_supervised_learning_loss=True`.
+
+Uso (da questa cartella, con LightZero installato):
+    python gridworld_gumbel_muzero_config.py --layout four_rooms --sims 8 --seed 0
+"""
+import argparse
+import os
+import sys
+
+from easydict import EasyDict
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, ".."))
+
+p = argparse.ArgumentParser()
+p.add_argument("--layout", default="four_rooms")
+p.add_argument("--sims", type=int, default=8)
+p.add_argument("--seed", type=int, default=0)
+p.add_argument("--max_env_step", type=int, default=50_000)
+p.add_argument("--ssl", type=float, default=2.0, help="peso consistency (0 = Gumbel MuZero puro)")
+p.add_argument("--cuda", action="store_true")
+args, _ = p.parse_known_args()
+
+from topozero.envs.gridworld import GridWorld  # noqa: E402
+
+obs_dim = GridWorld(args.layout).obs_dim
+exp_name = f"data_lz/{args.layout}_gmz_ns{args.sims}_ssl{args.ssl}_seed{args.seed}"
+collector_env_num, evaluator_env_num = 4, 2
+
+main_config = EasyDict(dict(
+    exp_name=exp_name,
+    env=dict(
+        layout=args.layout,
+        max_episode_steps=100,
+        log_dir=os.path.abspath(os.path.join(exp_name, "transitions")),
+        stop_value=int(1e6),
+        collector_env_num=collector_env_num,
+        evaluator_env_num=evaluator_env_num,
+        n_evaluator_episode=8,
+        manager=dict(shared_memory=False),
+    ),
+    policy=dict(
+        model=dict(
+            observation_shape=obs_dim,
+            action_space_size=4,
+            model_type="mlp",
+            latent_state_dim=64,
+            self_supervised_learning_loss=args.ssl > 0,
+            discrete_action_encoding_type="one_hot",
+            norm_type="BN",
+        ),
+        model_path=None,
+        cuda=args.cuda,
+        env_type="not_board_games",
+        game_segment_length=50,
+        update_per_collect=None,
+        replay_ratio=0.25,
+        batch_size=128,
+        optim_type="Adam",
+        learning_rate=0.003,
+        piecewise_decay_lr_scheduler=False,
+        max_num_considered_actions=4,
+        num_simulations=args.sims,
+        ssl_loss_weight=args.ssl,
+        td_steps=10,
+        discount_factor=0.97,
+        num_unroll_steps=5,
+        reanalyze_ratio=0,
+        n_episode=collector_env_num,
+        eval_freq=int(500),
+        replay_buffer_size=int(1e6),
+        collector_env_num=collector_env_num,
+        evaluator_env_num=evaluator_env_num,
+        # checkpoint periodici: servono allo slow loop topologico offline
+        learn=dict(learner=dict(hook=dict(save_ckpt_after_iter=1000))),
+    ),
+))
+
+create_config = EasyDict(dict(
+    env=dict(type="topo_gridworld_lightzero", import_names=["gridworld_lightzero_env"]),
+    env_manager=dict(type="base"),
+    policy=dict(type="gumbel_muzero", import_names=["lzero.policy.gumbel_muzero"]),
+))
+
+if __name__ == "__main__":
+    from lzero.entry import train_muzero
+    train_muzero([main_config, create_config], seed=args.seed, max_env_step=args.max_env_step)
