@@ -2,6 +2,10 @@
 
 Questo è il prototipo dei primi due passi del piano: la baseline Gumbel MuZero su LightZero e lo slow loop topologico offline sul grafo di reachability, con il confronto fra gate trovati e porte vere. Riferimento: `Topological_MuZero_compilato.pdf`, cap. 6.1, 7, 8.2, 8.3 e 11.
 
+## Nota importante sull'esplorazione (patch LightZero)
+
+Nella Gumbel MuZero di LightZero (commit 003772d) l'azione di collect e' `argmax(improved_policy)`: e' deterministica, e l'epsilon del collector viene ignorato. Su four-rooms con reward sparso l'agente collassa contro i muri. Un run da 100k step ha dato 0-12,5% di successo, contro il 19,4% di una policy casuale. `patches/patch_lightzero.py` campiona l'azione dalla improved policy e aggiunge eps-greedy (eps da 1.0 a 0.05 in 50k step). Il config la attiva di default (`--explore 1`) e `--explore 0` riproduce l'originale. Nei primi 2400 passi le transizioni contro i muri scendono dal 64% al 19% e le celle visitate salgono da 55 a 95 su 104.
+
 ## Struttura
 
 ```
@@ -27,7 +31,7 @@ results/                       json + figure (gates_final.png) dei run sotto
 
 - **Topologia sul grafo di reachability e non sul vettore latente.** Il latente serve solo a decidere quali stati coincidono (landmark). La metrica viene dagli archi di transizione.
 - **Niente PH sull'albero MCTS**, perché un albero ha H1 = 0.
-- **Gate da H0 con diffusion distance.** Dentro una stanza celle vicine hanno profili di diffusione quasi uguali, mentre attraverso una porta cambiano di colpo. La scala τ* è il gap relativo più largo fra le death H0, che deve superare 2× l'arco mediano: senza gap c'è una sola regione, come nel ring. Le regioni piccole (meno del 5% dei nodi) sono le celle-porta. Il quarto gate del four-rooms non uccide una barra H0, perché chiude il ciclo. Per questo i gate si leggono dal taglio fra regioni e non solo dalle death edge.
+- **Gate da H0 con diffusion distance.** Dentro una stanza celle vicine hanno profili di diffusione quasi uguali, mentre attraverso una porta cambiano di colpo. La scala τ\* è il gap relativo più largo fra le death H0, che deve superare 2× l'arco mediano: senza gap c'è una sola regione, come nel ring. Le regioni piccole (meno del 5% dei nodi) sono le celle-porta. Il quarto gate del four-rooms non uccide una barra H0, perché chiude il ciclo. Per questo i gate si leggono dal taglio fra regioni e non solo dalle death edge.
 - **H1 dal Rips geodetico** con persistenza > 2.5 hop. I quadrati della griglia hanno persistenza 1 e un arco mancante ne dà 2, mentre un anello vero ne ha 6–9.
 - **H0 essenziale.** Le componenti mai collegate nel replay vengono trattate come lacune di copertura e non come stanze: l'analisi gira sulla componente connessa più grande (LCC).
 - **Grafo "replay + rollout immaginati".** Per ogni stato visitato e ogni azione si calcola s' = g(h(o), a). Lo stato successivo è il visitato con proiezione SSL più vicina, nello stesso spazio della consistency loss di EfficientZero. Da qui viene anche una misura diretta di fedeltà del world model: l'accuratezza del next-state.
@@ -37,12 +41,12 @@ results/                       json + figure (gates_final.png) dei run sotto
 
 ### 1. Sanity check: replay da random walk, 5 seed (`python scripts/sanity_random_walk.py`)
 
-| layout | episodi | copertura | b0 (stanze) | b1 | gate F1 | purezza |
-|---|---|---|---|---|---|---|
-| four_rooms | 50 / 200 | 1.00 | 4 in 5/5 | 1 in 5/5 | 1.00 | 1.00 |
-| two_rooms | 10 / 50 / 200 | 1.00 | 2 in 5/5 | 0 in 5/5 | 1.00 | 1.00 |
-| ring | 50 / 200 | 1.00 | 1 in 5/5 (nessun gate, corretto) | 1 in 5/5 | 1.00 | 1.00 |
-| four_rooms | 10 | 0.90 | 4,4,1,4,1 | 0 | 0.51 | 0.75 |
+| layout     | episodi       | copertura | b0 (stanze)                      | b1       | gate F1 | purezza |
+| ---------- | ------------- | --------- | -------------------------------- | -------- | ------- | ------- |
+| four_rooms | 50 / 200      | 1.00      | 4 in 5/5                         | 1 in 5/5 | 1.00    | 1.00    |
+| two_rooms  | 10 / 50 / 200 | 1.00      | 2 in 5/5                         | 0 in 5/5 | 1.00    | 1.00    |
+| ring       | 50 / 200      | 1.00      | 1 in 5/5 (nessun gate, corretto) | 1 in 5/5 | 1.00    | 1.00    |
+| four_rooms | 10            | 0.90      | 4,4,1,4,1                        | 0        | 0.51    | 0.75    |
 
 Con copertura completa la pipeline ritrova esattamente porte, numero di stanze e anello in tutti i layout, ring compreso come controllo negativo (nessun falso gate). Con copertura parziale l'anello non è ancora chiuso nei dati e infatti H1 = 0. È il problema "buco ambientale contro buco di campionamento" del cap. 6.1. Il tempo della PH è fra 2 e 10 ms per grafo, fino a circa 0.3 s con 104 nodi e t = 52 a CPU condivisa.
 
@@ -55,14 +59,14 @@ I run si sono fermati a circa 11k step su 30k pianificati, perché il learner di
 
 ### 3. Slow loop sui checkpoint (iter 2000, circa 8k transizioni)
 
-| | two_rooms (agente al 62%) | four_rooms (agente allo 0%) |
-|---|---|---|
-| tabular (oracolo) | b0=2, b1=0, **gate F1 1.00** | LCC = 40% dei nodi (7 componenti), nessun gate |
-| landmark (latente target + replay, **senza ground truth**) | b0=2, b1=0, **gate F1 1.00** | nessun gate, purezza 0.30 |
-| replay + imagined | b0=2, b1=0, F1 1.00, ma gate localizzati male (transizioni immaginate spurie) | nessun gate |
-| imagined (solo world model) | sovrasegmentato, b0=4, F1 0.67; accuratezza next-state **0.31** | accuratezza next-state 0.17 |
-| latent (Rips euclideo, controllo) | **non trova la porta**, F1 0 | b1 = 3 spurio |
-| Spearman (dist. latente, dist. geodetica) | 0.52 | 0.04 |
+|                                                            | two_rooms (agente al 62%)                                                     | four_rooms (agente allo 0%)                    |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------- |
+| tabular (oracolo)                                          | b0=2, b1=0, **gate F1 1.00**                                                  | LCC = 40% dei nodi (7 componenti), nessun gate |
+| landmark (latente target + replay, **senza ground truth**) | b0=2, b1=0, **gate F1 1.00**                                                  | nessun gate, purezza 0.30                      |
+| replay + imagined                                          | b0=2, b1=0, F1 1.00, ma gate localizzati male (transizioni immaginate spurie) | nessun gate                                    |
+| imagined (solo world model)                                | sovrasegmentato, b0=4, F1 0.67; accuratezza next-state **0.31**               | accuratezza next-state 0.17                    |
+| latent (Rips euclideo, controllo)                          | **non trova la porta**, F1 0                                                  | b1 = 3 spurio                                  |
+| Spearman (dist. latente, dist. geodetica)                  | 0.52                                                                          | 0.04                                           |
 
 Figure: `results/lz_*/gates_final.png`. JSON completi: `results/lz_*/topology_over_training.json`.
 
@@ -72,6 +76,13 @@ Figure: `results/lz_*/gates_final.png`. JSON completi: `results/lz_*/topology_ov
 2. Il world model a 1 passo è ancora poco fedele (31% di accuratezza nel next-state). È proprio quello che dovrebbe migliorare la loss di consistenza topologica del passo 3 (RQ1), e ora c'è una metrica pronta per misurarlo.
 3. Il collo di bottiglia attuale non è la PH, che costa millisecondi, ma la copertura del replay on-policy. Senza esplorazione il grafo resta frammentato e i buchi di campionamento si confondono con quelli veri.
 4. Four-rooms non è ancora una baseline valida, perché la baseline non risolve il task. Prima di misurare R(B) nel passo 4 bisogna arrivarci.
+
+### 4. Run locale (GPU, WSL) con esplorazione: four_rooms, 8 simulazioni, seed 0, 100k step
+
+- **Successo in valutazione** (ultime 5 valutazioni, 8 episodi ciascuna): 0.75, 0.75, 1.00, 0.75, 1.00. Senza la patch di esplorazione era fra 0 e 0.125, sotto la policy casuale (0.194).
+- **landmark** (latente target + replay, senza ground truth): b0=4, b1=1, gate F1 1.00, purezza 1.00 in 25 checkpoint su 25, dall'iterazione 1000 in poi. PH circa 2 ms.
+- **latent** (Rips euclideo, controllo): gate F1 0 in tutti i checkpoint, b1 spurio fra 0 e 8. Spearman fra latente e distanza geodetica fra 0.24 e 0.51.
+- **imagined** (world model a 1 passo): accuratezza next-state fino a 0.93 fra le iterazioni 8k e 10k, poi scende a 0.67-0.72. Gate F1 1.00 al picco, poi quasi sempre 0. Il calo inizia intorno a 50k step, quando eps raggiunge il minimo: l'ipotesi, ancora da verificare, è che sia dovuto a meno esplorazione. Motiva il passo 3.
 
 ## Prossimi passi concreti
 
@@ -92,6 +103,32 @@ CUDA=1 STEPS=100000 SEEDS="0 1 2" SIMS="2 4 8 16" LAYOUTS="four_rooms" bash run_
 Lo script senza LightZero (`scripts/sanity_random_walk.py`, `scripts/train_minimal.py`) richiede solo `requirements.txt`.
 Testato con Python 3.13, torch 2.15, numpy 2.5, LightZero @003772d. Con Python 3.10/3.11 la patch yapf non serve ma e' innocua.
 
+## Windows
+
+**Consigliato: WSL2 con Ubuntu.** LightZero e DI-engine sono sviluppati e testati su Linux, e WSL supporta anche le GPU NVIDIA.
+
+```powershell
+wsl --install -d Ubuntu        # da PowerShell come amministratore, poi riavvia
+```
+
+Poi, nel terminale Ubuntu:
+
+```bash
+sudo apt update && sudo apt install -y python3-pip python3-venv git build-essential
+cd /mnt/c/Users/<utente>/Desktop/TopoZero/topozero
+python3 -m venv .venv && source .venv/bin/activate
+bash setup_lightzero.sh ~/LightZero && bash run_all.sh
+```
+
+**Alternativa nativa (PowerShell, best effort):** serve Microsoft C++ Build Tools per compilare i ctree.
+
+```powershell
+powershell -ExecutionPolicy Bypass -File setup_lightzero.ps1
+powershell -ExecutionPolicy Bypass -File run_all.ps1 -Cuda -Steps 100000 -Layouts four_rooms
+```
+
+Il sanity check (`python scripts/sanity_random_walk.py`) gira ovunque e non richiede LightZero.
+
 ## Riproduzione (dettaglio)
 
 ```bash
@@ -99,8 +136,8 @@ pip install torch ripser gudhi networkx scipy matplotlib gymnasium minigrid
 # LightZero da sorgente (il sdist PyPI è rotto: manca requirements.txt)
 git clone https://github.com/opendilab/LightZero && cd LightZero && git checkout 003772d && pip install -e .
 pip install -U yapf          # Python >= 3.12: yapf 0.29 usa lib2to3, rimosso
-# Patch numpy 2.x nella Gumbel MuZero di LightZero:
-sed -i 's/list(pred_values)/list(np.asarray(pred_values).reshape(-1))/g' lzero/policy/gumbel_muzero.py
+# Patch (numpy 2.x + esplorazione in collect della Gumbel MuZero):
+python ../topozero/patches/patch_lightzero.py .
 
 cd topozero/lightzero
 python gridworld_gumbel_muzero_config.py --layout four_rooms --sims 8 --seed 0 --max_env_step 30000 [--cuda]
