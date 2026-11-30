@@ -31,7 +31,7 @@ results/                       json + figure (gates_final.png) dei run sotto
 
 - **Topologia sul grafo di reachability e non sul vettore latente.** Il latente serve solo a decidere quali stati coincidono (landmark). La metrica viene dagli archi di transizione.
 - **Niente PH sull'albero MCTS**, perché un albero ha H1 = 0.
-- **Gate da H0 con diffusion distance.** Dentro una stanza celle vicine hanno profili di diffusione quasi uguali, mentre attraverso una porta cambiano di colpo. La scala τ* è il gap relativo più largo fra le death H0, che deve superare 2× l'arco mediano: senza gap c'è una sola regione, come nel ring. Le regioni piccole (meno del 5% dei nodi) sono le celle-porta. Il quarto gate del four-rooms non uccide una barra H0, perché chiude il ciclo. Per questo i gate si leggono dal taglio fra regioni e non solo dalle death edge.
+- **Gate da H0 con diffusion distance.** Dentro una stanza celle vicine hanno profili di diffusione quasi uguali, mentre attraverso una porta cambiano di colpo. La scala τ\* è il gap relativo più largo fra le death H0, che deve superare 2× l'arco mediano: senza gap c'è una sola regione, come nel ring. Le regioni piccole (meno del 5% dei nodi) sono le celle-porta. Il quarto gate del four-rooms non uccide una barra H0, perché chiude il ciclo. Per questo i gate si leggono dal taglio fra regioni e non solo dalle death edge.
 - **H1 dal Rips geodetico** con persistenza > 2.5 hop. I quadrati della griglia hanno persistenza 1 e un arco mancante ne dà 2, mentre un anello vero ne ha 6–9.
 - **H0 essenziale.** Le componenti mai collegate nel replay vengono trattate come lacune di copertura e non come stanze: l'analisi gira sulla componente connessa più grande (LCC).
 - **Grafo "replay + rollout immaginati".** Per ogni stato visitato e ogni azione si calcola s' = g(h(o), a). Lo stato successivo è il visitato con proiezione SSL più vicina, nello stesso spazio della consistency loss di EfficientZero. Da qui viene anche una misura diretta di fedeltà del world model: l'accuratezza del next-state.
@@ -41,12 +41,12 @@ results/                       json + figure (gates_final.png) dei run sotto
 
 ### 1. Sanity check: replay da random walk, 5 seed (`python scripts/sanity_random_walk.py`)
 
-| layout | episodi | copertura | b0 (stanze) | b1 | gate F1 | purezza |
-|---|---|---|---|---|---|---|
-| four_rooms | 50 / 200 | 1.00 | 4 in 5/5 | 1 in 5/5 | 1.00 | 1.00 |
-| two_rooms | 10 / 50 / 200 | 1.00 | 2 in 5/5 | 0 in 5/5 | 1.00 | 1.00 |
-| ring | 50 / 200 | 1.00 | 1 in 5/5 (nessun gate, corretto) | 1 in 5/5 | 1.00 | 1.00 |
-| four_rooms | 10 | 0.90 | 4,4,1,4,1 | 0 | 0.51 | 0.75 |
+| layout     | episodi       | copertura | b0 (stanze)                      | b1       | gate F1 | purezza |
+| ---------- | ------------- | --------- | -------------------------------- | -------- | ------- | ------- |
+| four_rooms | 50 / 200      | 1.00      | 4 in 5/5                         | 1 in 5/5 | 1.00    | 1.00    |
+| two_rooms  | 10 / 50 / 200 | 1.00      | 2 in 5/5                         | 0 in 5/5 | 1.00    | 1.00    |
+| ring       | 50 / 200      | 1.00      | 1 in 5/5 (nessun gate, corretto) | 1 in 5/5 | 1.00    | 1.00    |
+| four_rooms | 10            | 0.90      | 4,4,1,4,1                        | 0        | 0.51    | 0.75    |
 
 Con copertura completa la pipeline ritrova esattamente porte, numero di stanze e anello in tutti i layout, ring compreso come controllo negativo (nessun falso gate). Con copertura parziale l'anello non è ancora chiuso nei dati e infatti H1 = 0. È il problema "buco ambientale contro buco di campionamento" del cap. 6.1. Il tempo della PH è fra 2 e 10 ms per grafo, fino a circa 0.3 s con 104 nodi e t = 52 a CPU condivisa.
 
@@ -59,14 +59,14 @@ I run si sono fermati a circa 11k step su 30k pianificati, perché il learner di
 
 ### 3. Slow loop sui checkpoint (iter 2000, circa 8k transizioni)
 
-| | two_rooms (agente al 62%) | four_rooms (agente allo 0%) |
-|---|---|---|
-| tabular (oracolo) | b0=2, b1=0, **gate F1 1.00** | LCC = 40% dei nodi (7 componenti), nessun gate |
-| landmark (latente target + replay, **senza ground truth**) | b0=2, b1=0, **gate F1 1.00** | nessun gate, purezza 0.30 |
-| replay + imagined | b0=2, b1=0, F1 1.00, ma gate localizzati male (transizioni immaginate spurie) | nessun gate |
-| imagined (solo world model) | sovrasegmentato, b0=4, F1 0.67; accuratezza next-state **0.31** | accuratezza next-state 0.17 |
-| latent (Rips euclideo, controllo) | **non trova la porta**, F1 0 | b1 = 3 spurio |
-| Spearman (dist. latente, dist. geodetica) | 0.52 | 0.04 |
+|                                                            | two_rooms (agente al 62%)                                                     | four_rooms (agente allo 0%)                    |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------- | ---------------------------------------------- |
+| tabular (oracolo)                                          | b0=2, b1=0, **gate F1 1.00**                                                  | LCC = 40% dei nodi (7 componenti), nessun gate |
+| landmark (latente target + replay, **senza ground truth**) | b0=2, b1=0, **gate F1 1.00**                                                  | nessun gate, purezza 0.30                      |
+| replay + imagined                                          | b0=2, b1=0, F1 1.00, ma gate localizzati male (transizioni immaginate spurie) | nessun gate                                    |
+| imagined (solo world model)                                | sovrasegmentato, b0=4, F1 0.67; accuratezza next-state **0.31**               | accuratezza next-state 0.17                    |
+| latent (Rips euclideo, controllo)                          | **non trova la porta**, F1 0                                                  | b1 = 3 spurio                                  |
+| Spearman (dist. latente, dist. geodetica)                  | 0.52                                                                          | 0.04                                           |
 
 Figure: `results/lz_*/gates_final.png`. JSON completi: `results/lz_*/topology_over_training.json`.
 
@@ -84,23 +84,32 @@ Figure: `results/lz_*/gates_final.png`. JSON completi: `results/lz_*/topology_ov
 - **latent** (Rips euclideo, controllo): gate F1 0 in tutti i checkpoint, b1 spurio fra 0 e 8. Spearman fra latente e distanza geodetica fra 0.24 e 0.51.
 - **imagined** (world model a 1 passo): accuratezza next-state fino a 0.93 fra le iterazioni 8k e 10k, poi scende a 0.67-0.72. Gate F1 1.00 al picco, poi quasi sempre 0. Il calo inizia intorno a 50k step, quando eps raggiunge il minimo: l'ipotesi, ancora da verificare, è che sia dovuto a meno esplorazione. Motiva il passo 3.
 
+### 5. Baseline con esplorazione su 3 seed (four_rooms, 8 sim, 100k step, media ± std, seconda metà del training)
+
+| successo    | acc. next-state | acc. next-state max | gate F1 immaginato | gate F1 landmark |
+| ----------- | --------------- | ------------------- | ------------------ | ---------------- |
+| 0.79 ± 0.03 | 0.79 ± 0.09     | 0.94 ± 0.02         | 0.42 ± 0.28        | 0.97 ± 0.04      |
+
+Il gate detection dal grafo landmark è robusto sui seed. Il world model invece perde in media 0.15 di accuratezza rispetto al picco, e il grafo immaginato ritrova le porte in modo instabile (F1 0.42 ± 0.28). Il degrado è sistematico e non dipende dal seed 0.
+
 ## Passo 3 (RQ1): loss contrastiva di reachability
 
 **Problema.** Nel run del punto 4 l'accuratezza next-state del world model sale a 0.93 e poi scende a circa 0.7. La SSL di EfficientZero allinea solo le coppie positive (g(h(o),a) con h(o')) e non chiede che stati diversi restino distinguibili.
 
-**Loss** (`patches/patch_lightzero.py`, parte 3; flag `--reach <peso>`). Per ogni passo di unroll k si calcola un InfoNCE fra q = project(g^k(h(o_t), a), grad) e tutte le chiavi k_j = project(h(o_{t+k}), no-grad) del batch, con temperatura `--reach_tau` (default 0.1). Le osservazioni identiche contano come positivi multipli, per evitare falsi negativi. Il training logga `reach_loss` e `reach_acc` (top-1 nel batch). È lo stesso criterio di `next_state_acc` di `analyze_lightzero.py`, cioè la loss ottimizza direttamente la fedeltà del grafo immaginato.
+**Loss** (`patches/patch_lightzero.py`, parte 3; flag `--reach <peso>`). Per ogni passo di unroll k si calcola un InfoNCE fra q = project(g^k(h(o*t), a), grad) e tutte le chiavi k_j = project(h(o*{t+k}), no-grad) del batch, con temperatura `--reach_tau` (default 0.1). Le osservazioni identiche contano come positivi multipli, per evitare falsi negativi. Il training logga `reach_loss` e `reach_acc` (top-1 nel batch). È lo stesso criterio di `next_state_acc` di `analyze_lightzero.py`, cioè la loss ottimizza direttamente la fedeltà del grafo immaginato.
 
 **Esperimento** (`run_step3.sh`): four_rooms, 8 simulazioni, 3 condizioni × 3 seed.
 
-| condizione | flag | ruolo |
-|---|---|---|
-| base | `--explore 1` | baseline del punto 4 |
-| eps0.2 | `--explore 1 --eps_end 0.2` | controllo: più esplorazione, nessuna loss |
-| reach | `--explore 1 --reach 1.0` | la loss del passo 3 |
+| condizione | flag                        | ruolo                                     |
+| ---------- | --------------------------- | ----------------------------------------- |
+| base       | `--explore 1`               | baseline del punto 4                      |
+| eps0.2     | `--explore 1 --eps_end 0.2` | controllo: più esplorazione, nessuna loss |
+| reach      | `--explore 1 --reach 1.0`   | la loss del passo 3                       |
 
 ```bash
 CUDA=1 SEEDS="0 1 2" bash run_step3.sh      # salta i run già completi (es. base seed 0)
 ```
+
 Produce `results/step3/step3_summary.md` e `results/step3/step3_curves.png`. Le curve sono 4: successo, accuratezza next-state, gate F1 immaginato e gate F1 landmark.
 
 **Ipotesi H1 (preregistrata).** Con `reach` l'accuratezza next-state e il gate F1 immaginato nella seconda metà del training sono più alti che con `base`, senza perdita di successo. Se anche `eps0.2` recupera, il degrado dipendeva dai dati e non dalla loss. In quel caso il contributo di `reach` va misurato rispetto a `eps0.2`.
@@ -129,10 +138,13 @@ Testato con Python 3.13, torch 2.15, numpy 2.5, LightZero @003772d. Con Python 3
 ## Windows
 
 **Consigliato: WSL2 con Ubuntu.** LightZero e DI-engine sono sviluppati e testati su Linux, e WSL supporta anche le GPU NVIDIA.
+
 ```powershell
 wsl --install -d Ubuntu        # da PowerShell come amministratore, poi riavvia
 ```
+
 Poi, nel terminale Ubuntu:
+
 ```bash
 sudo apt update && sudo apt install -y python3-pip python3-venv git build-essential
 cd /mnt/c/Users/<utente>/Desktop/TopoZero/topozero
@@ -141,10 +153,12 @@ bash setup_lightzero.sh ~/LightZero && bash run_all.sh
 ```
 
 **Alternativa nativa (PowerShell, best effort):** serve Microsoft C++ Build Tools per compilare i ctree.
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File setup_lightzero.ps1
 powershell -ExecutionPolicy Bypass -File run_all.ps1 -Cuda -Steps 100000 -Layouts four_rooms
 ```
+
 Il sanity check (`python scripts/sanity_random_walk.py`) gira ovunque e non richiede LightZero.
 
 ## Riproduzione (dettaglio)
