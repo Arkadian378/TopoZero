@@ -18,7 +18,7 @@ for L in $LAYOUTS; do for S in $SIMS; do for SEED in $SEEDS; do
   echo "=== $L sims=$S seed=$SEED ==="
   python -W ignore gridworld_gumbel_muzero_config.py --layout "$L" --sims "$S" --seed "$SEED" \
       --max_env_step "$STEPS" $CUDA_FLAG
-  EXP="data_lz/${L}_gmz_ns${S}_ssl2.0_seed${SEED}"
+  EXP="data_lz/${L}_gmz_ns${S}_ssl2.0_explore_seed${SEED}"
   (cd "$ROOT" && python -W ignore scripts/analyze_lightzero.py "lightzero/$EXP" --layout "$L" \
       --out "results/lz_${L}_ns${S}_seed${SEED}")
 done; done; done

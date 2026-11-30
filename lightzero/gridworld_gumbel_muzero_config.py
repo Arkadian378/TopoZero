@@ -29,12 +29,22 @@ p.add_argument("--explore", type=int, default=1,
                help="1 = campiona l'azione di collect dalla improved policy + eps-greedy (richiede patches/patch_lightzero.py); 0 = LightZero originale (argmax deterministico)")
 p.add_argument("--eps_decay", type=int, default=50_000, help="passi di decadimento lineare eps 1.0 -> 0.05")
 p.add_argument("--max_episode_steps", type=int, default=100)
+p.add_argument("--eps_end", type=float, default=0.05, help="eps finale (controllo passo 3: 0.2)")
+p.add_argument("--reach", type=float, default=0.0,
+               help="peso loss contrastiva di reachability (passo 3; 0 = baseline). Richiede la patch.")
+p.add_argument("--reach_tau", type=float, default=0.1)
+p.add_argument("--print_exp_name", action="store_true", help="stampa il nome del run ed esce")
 args, _ = p.parse_known_args()
 
 from topozero.envs.gridworld import GridWorld  # noqa: E402
 
 obs_dim = GridWorld(args.layout).obs_dim
-exp_name = f"data_lz/{args.layout}_gmz_ns{args.sims}_ssl{args.ssl}{'_explore' if args.explore else ''}_seed{args.seed}"
+exp_name = (f"data_lz/{args.layout}_gmz_ns{args.sims}_ssl{args.ssl}{'_explore' if args.explore else ''}"
+            f"{f'_eps{args.eps_end}' if args.eps_end != 0.05 else ''}"
+            f"{f'_reach{args.reach}' if args.reach > 0 else ''}_seed{args.seed}")
+if args.print_exp_name:
+    print(exp_name.split("/")[-1])
+    sys.exit(0)
 collector_env_num, evaluator_env_num = 4, 2
 
 main_config = EasyDict(dict(
@@ -55,7 +65,7 @@ main_config = EasyDict(dict(
             action_space_size=4,
             model_type="mlp",
             latent_state_dim=64,
-            self_supervised_learning_loss=args.ssl > 0,
+            self_supervised_learning_loss=args.ssl > 0 or args.reach > 0,
             discrete_action_encoding_type="one_hot",
             norm_type="BN",
         ),
@@ -72,7 +82,9 @@ main_config = EasyDict(dict(
         max_num_considered_actions=4,
         collect_sample_improved_policy=bool(args.explore),
         eps=dict(eps_greedy_exploration_in_collect=bool(args.explore), type="linear",
-                 start=1.0, end=0.05, decay=args.eps_decay),
+                 start=1.0, end=args.eps_end, decay=args.eps_decay),
+        reach_loss_weight=args.reach,
+        reach_tau=args.reach_tau,
         num_simulations=args.sims,
         ssl_loss_weight=args.ssl,
         td_steps=10,

@@ -35,7 +35,7 @@ from topozero.topology.replay_graph import landmark_graph, tabular_graph  # noqa
 def load_model(exp):
     from lzero.model.muzero_model_mlp import MuZeroModelMLP
     ns = {}
-    exec(open(os.path.join(exp, "total_config.py")).read().split("create_config")[0], ns)
+    exec(open(os.path.join(exp, "total_config.py"), encoding="utf-8").read().split("create_config")[0], ns)
     mcfg = ns["exp_config"]["policy"]["model"]
     sig = inspect.signature(MuZeroModelMLP.__init__).parameters
     model = MuZeroModelMLP(**{k: v for k, v in mcfg.items() if k in sig})

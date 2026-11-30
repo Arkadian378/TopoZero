@@ -7,7 +7,17 @@
      - se policy.collect_sample_improved_policy=True campiona l'azione da improved_policy
        (equivalente stocastico della selezione Gumbel alla root);
      - applica eps-greedy con l'epsilon del collector (policy.eps.eps_greedy_exploration_in_collect).
-   Il target di policy (improved_policy) non cambia. Idempotente.
+   Il target di policy (improved_policy) non cambia.
+3. Passo 3 (RQ1): loss contrastiva di reachability (policy.reach_loss_weight > 0).
+   Per ogni passo di unroll k, q_i = project(g^k(h(o_t), a), grad) deve riconoscere
+   k_i = project(h(o_{t+k}), no-grad) fra tutti i k_j del batch (InfoNCE, temperatura
+   policy.reach_tau). Le osservazioni identiche nel batch contano come positivi
+   (multi-positive InfoNCE), per non penalizzare falsi negativi in ambienti piccoli.
+   La SSL a coppie di EfficientZero allinea solo i positivi; questa loss impone anche
+   che stati DIVERSI restino distinguibili, cioe' che il grafo immaginato
+   g(s,a) -> nearest(h(o')) coincida con quello vero. Logga reach_loss e reach_acc
+   (top-1 in-batch, stessa misura di next_state_acc in analyze_lightzero.py).
+Idempotente: si puo' rilanciare.
 """
 import pathlib
 import sys
@@ -34,5 +44,45 @@ if "TOPOZERO_PATCH" not in s:
     if old not in s:
         sys.exit("ERRORE: blocco di collect non trovato (versione di LightZero diversa da 003772d?)")
     s = s.replace(old, new, 1)
+
+# --- 3. loss contrastiva di reachability -------------------------------------
+if "TOPOZERO_REACH" not in s:
+    old_cond = "                if self._cfg.ssl_loss_weight > 0:\n"
+    new_cond = ("                if self._cfg.ssl_loss_weight > 0 or "
+                "self._cfg.get('reach_loss_weight', 0) > 0:  # TOPOZERO_REACH\n")
+    old_ssl = """                    temp_loss = negative_cosine_similarity(dynamic_proj, observation_proj) * mask_batch[:, step_k]
+                    consistency_loss += temp_loss
+"""
+    new_ssl = old_ssl + """                    if self._cfg.get('reach_loss_weight', 0) > 0:  # TOPOZERO_REACH
+                        _q = torch.nn.functional.normalize(dynamic_proj, dim=-1)
+                        _k = torch.nn.functional.normalize(observation_proj, dim=-1).detach()
+                        _logits = _q @ _k.T / self._cfg.get('reach_tau', 0.1)
+                        _o = obs_target_batch[:, beg_index:end_index].reshape(_q.shape[0], -1).float()
+                        _pos = (torch.cdist(_o, _o) < 1e-6).float()
+                        _lse_all = torch.logsumexp(_logits, dim=1)
+                        _lse_pos = torch.logsumexp(_logits.masked_fill(_pos == 0, -1e9), dim=1)
+                        reach_loss = reach_loss + (_lse_all - _lse_pos) * mask_batch[:, step_k]
+                        _hit = _pos.gather(1, _logits.argmax(1, keepdim=True)).squeeze(1)
+                        reach_acc_num = reach_acc_num + (_hit * mask_batch[:, step_k]).sum()
+                        reach_acc_den = reach_acc_den + mask_batch[:, step_k].sum()
+"""
+    old_init = "        consistency_loss = torch.zeros(self._cfg.batch_size, device=self._cfg.device)\n"
+    new_init = old_init + ("        reach_loss = torch.zeros(self._cfg.batch_size, device=self._cfg.device)  # TOPOZERO_REACH\n"
+                           "        reach_acc_num = torch.zeros((), device=self._cfg.device)\n"
+                           "        reach_acc_den = torch.zeros((), device=self._cfg.device)\n")
+    old_loss = "                self._cfg.ssl_loss_weight * consistency_loss + self._cfg.policy_loss_weight * policy_loss +\n"
+    new_loss = ("                self._cfg.ssl_loss_weight * consistency_loss + self._cfg.policy_loss_weight * policy_loss +\n"
+                "                self._cfg.get('reach_loss_weight', 0) * reach_loss +  # TOPOZERO_REACH\n")
+    old_ret = "            'consistency_loss': consistency_loss.mean().item() / self._cfg.num_unroll_steps,\n"
+    new_ret = old_ret + ("            'reach_loss': reach_loss.mean().item() / self._cfg.num_unroll_steps,  # TOPOZERO_REACH\n"
+                         "            'reach_acc': (reach_acc_num / reach_acc_den.clamp(min=1)).item(),\n")
+    old_mon = "            'consistency_loss',\n"
+    new_mon = old_mon + "            'reach_loss',  # TOPOZERO_REACH\n            'reach_acc',\n"
+    for o, n in [(old_cond, new_cond), (old_ssl, new_ssl), (old_init, new_init), (old_loss, new_loss),
+                 (old_ret, new_ret), (old_mon, new_mon)]:
+        if s.count(o) != 1:
+            sys.exit(f"ERRORE: punto di aggancio non trovato o ambiguo:\n{o}")
+        s = s.replace(o, n)
+
 p.write_text(s, encoding="utf-8")
 print("patch applicata" if s != n0 else "patch gia' presente")
