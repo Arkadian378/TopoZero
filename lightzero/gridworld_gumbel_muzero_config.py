@@ -25,19 +25,23 @@ p.add_argument("--seed", type=int, default=0)
 p.add_argument("--max_env_step", type=int, default=50_000)
 p.add_argument("--ssl", type=float, default=2.0, help="peso consistency (0 = Gumbel MuZero puro)")
 p.add_argument("--cuda", action="store_true")
+p.add_argument("--explore", type=int, default=1,
+               help="1 = campiona l'azione di collect dalla improved policy + eps-greedy (richiede patches/patch_lightzero.py); 0 = LightZero originale (argmax deterministico)")
+p.add_argument("--eps_decay", type=int, default=50_000, help="passi di decadimento lineare eps 1.0 -> 0.05")
+p.add_argument("--max_episode_steps", type=int, default=100)
 args, _ = p.parse_known_args()
 
 from topozero.envs.gridworld import GridWorld  # noqa: E402
 
 obs_dim = GridWorld(args.layout).obs_dim
-exp_name = f"data_lz/{args.layout}_gmz_ns{args.sims}_ssl{args.ssl}_seed{args.seed}"
+exp_name = f"data_lz/{args.layout}_gmz_ns{args.sims}_ssl{args.ssl}{'_explore' if args.explore else ''}_seed{args.seed}"
 collector_env_num, evaluator_env_num = 4, 2
 
 main_config = EasyDict(dict(
     exp_name=exp_name,
     env=dict(
         layout=args.layout,
-        max_episode_steps=100,
+        max_episode_steps=args.max_episode_steps,
         log_dir=os.path.abspath(os.path.join(exp_name, "transitions")),
         stop_value=int(1e6),
         collector_env_num=collector_env_num,
@@ -66,6 +70,9 @@ main_config = EasyDict(dict(
         learning_rate=0.003,
         piecewise_decay_lr_scheduler=False,
         max_num_considered_actions=4,
+        collect_sample_improved_policy=bool(args.explore),
+        eps=dict(eps_greedy_exploration_in_collect=bool(args.explore), type="linear",
+                 start=1.0, end=0.05, decay=args.eps_decay),
         num_simulations=args.sims,
         ssl_loss_weight=args.ssl,
         td_steps=10,
