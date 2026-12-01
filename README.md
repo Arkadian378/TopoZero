@@ -1,4 +1,4 @@
-# TopoZero: prototipo passi 1, 2 e 3
+# TopoZero: prototipo passi 1, 2, 3 e 3b
 
 Questo è il prototipo dei primi tre passi del piano: la baseline Gumbel MuZero su LightZero, lo slow loop topologico offline sul grafo di reachability (con il confronto fra gate trovati e porte vere) e la loss contrastiva di reachability sul world model. Riferimento: `Topological_MuZero_compilato.pdf`, cap. 6.1, 7, 8.2, 8.3 e 11.
 
@@ -203,10 +203,41 @@ Produce `results/diagnose/diagnose.md`, `diagnose.json` e `diagnose.png`, in tre
 
 Controllo di coerenza: a B = 4, con 4 azioni, ogni azione riceve una visita, e la search deve coincidere con la "Q a un passo" (nel test sui run brevi coincide).
 
+## Passo 3b: consistenza del valore lungo l'unroll
+
+**Perché.** La diagnosi sopra dice che la search a B alto sbaglia perché il valore nel latente immaginato deriva (0.04–0.10) quanto il gap fra azioni. Non sbaglia perché lo stato è sbagliato. `reach` corregge gli stati, non il valore.
+
+**Loss** (`patches/patch_lightzero.py`, parte 4; flag `--vcons <peso>`). Per ogni passo di unroll k, la distribuzione categorica del valore sul latente immaginato g^k(h(o*t), a) viene distillata verso quella del valore sul latente vero h(o*{t+k}) (target senza gradiente): CE(softmax(v_h).detach(), v_g). Il training logga `vcons_loss` e `vcons_mae` = |v(g^k) − v(h(o))| in scala reale, la stessa quantità della colonna A della diagnosi. Il flag `--unroll` (default 5) permette di allungare l'unroll di training.
+
+**Esperimento** (`run_step3b.sh`): four_rooms, 8 sim, 100k step, 3 seed, in aggiunta ai 9 run del passo 3.
+
+| condizione          | flag                                  | ruolo                                 |
+| ------------------- | ------------------------------------- | ------------------------------------- |
+| vcons               | `--vcons 1.0`                         | solo consistenza del valore           |
+| reachv              | `--reach 1.0 --vcons 1.0`             | stati + valore                        |
+| reachvu (opzionale) | `--reach 1.0 --vcons 1.0 --unroll 10` | in più, unroll lungo (circa 2× tempo) |
+
+```bash
+python patches/patch_lightzero.py ~/LightZero     # aggiunge la parte 4; le parti 1-3 restano
+CUDA=1 bash run_step3b.sh                          # vcons e reachv, seed 0 1 2 (6 run, ~7-8 ore su GPU)
+```
+
+Alla fine lo script lancia `compare_runs.py`, `eval_final.py` (B = 2..32) e `diagnose_search.py` su tutti i run, vecchi e nuovi, in `results/step3b/`.
+
+**Ipotesi H2 (preregistrata).** Con `vcons` (o `reachv`), rispetto a `reach`:
+
+- (a) la deriva del valore a k = 3–5 (diagnosi A) scende almeno della metà;
+- (b) le azioni ottime alla radice a B = 16/32 (diagnosi B) restano al livello di B = 4 (≥ 0.95);
+- (c) il successo a B = 16 (eval_final) sale da circa 0.5 a ≥ 0.9, e la curva R(B) smette di scendere.
+
+Se vale (a) ma non (b) e (c), la deriva non era la causa principale. Il sospettato successivo è l'amplificazione delle Q nella Gumbel: σ(q) = (c_visit + max N)·c_scale·q cresce con le visite.
+
+**Smoke test** (CPU, 1200 step, non è un risultato): il training gira e logga `vcons_loss` e `vcons_mae`; funzionano anche `--unroll 10` e la diagnosi sui checkpoint nuovi.
+
 ## Prossimi passi concreti
 
-1. **Subito:** `eval_final.py` sui 9 run del passo 3. Se `reach` ha lo stesso successo di `base` entro l'IC, H1 è supportata per intero.
-2. **Se `reach` costa successo:** sweep del peso, `--reach 0.25` e `--reach 0.5` (stessi 3 seed, `--n_eval 32`), per trovare il peso che tiene il world model fedele senza perdere successo.
+1. **Fatto:** `eval_final.py` e `diagnose_search.py` sui 9 run del passo 3. `reach` non costa successo, ma tutte le condizioni crollano con B alto.
+2. **Ora:** passo 3b (`run_step3b.sh`), consistenza del valore. Se H2 regge, la curva R(B) diventa monotona e il passo 4 si misura su una baseline sana.
 3. **Passo 4 (RQ2):** prior topologico alla radice della search Gumbel (bonus sui logit delle azioni che vanno verso un gate utile), con curve R(B) a B = 2/4/8/16 contro la baseline di `eval_final.py`.
 4. RQ5: sweep su `t_diff`, numero di landmark e periodo di update dello slow loop.
 

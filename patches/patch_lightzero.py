@@ -84,5 +84,39 @@ if "TOPOZERO_REACH" not in s:
             sys.exit(f"ERRORE: punto di aggancio non trovato o ambiguo:\n{o}")
         s = s.replace(o, n)
 
+# --- 4. consistenza del valore lungo l'unroll (passo 3b) ----------------------
+# v(g^k(h(o_t), a)) -> v(h(o_{t+k})) (no-grad): distillazione fra distribuzioni categoriche
+# del valore. Misura anche vcons_mae = |v(g^k) - v(h(o))| in scala reale (come diagnose_search).
+if "TOPOZERO_VCONS" not in s:
+    old_cond = ("                if self._cfg.ssl_loss_weight > 0 or "
+                "self._cfg.get('reach_loss_weight', 0) > 0:  # TOPOZERO_REACH\n")
+    new_cond = ("                if self._cfg.ssl_loss_weight > 0 or self._cfg.get('reach_loss_weight', 0) > 0 "
+                "or self._cfg.get('vcons_loss_weight', 0) > 0:  # TOPOZERO_REACH TOPOZERO_VCONS\n")
+    old_ssl = "                    consistency_loss += temp_loss\n"
+    new_ssl = old_ssl + """                    if self._cfg.get('vcons_loss_weight', 0) > 0:  # TOPOZERO_VCONS
+                        _vt = torch.softmax(network_output.value.detach(), dim=-1)
+                        vcons_loss = vcons_loss - (_vt * torch.log_softmax(value, dim=-1)).sum(-1) * mask_batch[:, step_k]
+                        _vr = self.value_inverse_scalar_transform_handle(network_output.value.detach())
+                        _d = (original_value.detach() - _vr).abs().reshape(-1)
+                        vcons_mae_num = vcons_mae_num + (_d * mask_batch[:, step_k]).sum()
+                        vcons_mae_den = vcons_mae_den + mask_batch[:, step_k].sum()
+"""
+    old_init = "        reach_acc_den = torch.zeros((), device=self._cfg.device)\n"
+    new_init = old_init + ("        vcons_loss = torch.zeros(self._cfg.batch_size, device=self._cfg.device)  # TOPOZERO_VCONS\n"
+                           "        vcons_mae_num = torch.zeros((), device=self._cfg.device)\n"
+                           "        vcons_mae_den = torch.zeros((), device=self._cfg.device)\n")
+    old_loss = "                self._cfg.get('reach_loss_weight', 0) * reach_loss +  # TOPOZERO_REACH\n"
+    new_loss = old_loss + "                self._cfg.get('vcons_loss_weight', 0) * vcons_loss +  # TOPOZERO_VCONS\n"
+    old_ret = "            'reach_acc': (reach_acc_num / reach_acc_den.clamp(min=1)).item(),\n"
+    new_ret = old_ret + ("            'vcons_loss': vcons_loss.mean().item() / self._cfg.num_unroll_steps,  # TOPOZERO_VCONS\n"
+                         "            'vcons_mae': (vcons_mae_num / vcons_mae_den.clamp(min=1)).item(),\n")
+    old_mon = "            'reach_acc',\n"
+    new_mon = old_mon + "            'vcons_loss',  # TOPOZERO_VCONS\n            'vcons_mae',\n"
+    for o, n in [(old_cond, new_cond), (old_ssl, new_ssl), (old_init, new_init), (old_loss, new_loss),
+                 (old_ret, new_ret), (old_mon, new_mon)]:
+        if s.count(o) != 1:
+            sys.exit(f"ERRORE (parte 4): punto di aggancio non trovato o ambiguo:\n{o}")
+        s = s.replace(o, n)
+
 p.write_text(s, encoding="utf-8")
 print("patch applicata" if s != n0 else "patch gia' presente")
