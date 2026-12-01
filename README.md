@@ -145,6 +145,21 @@ python -W ignore scripts/eval_final.py --runs lightzero/data_lz/four_rooms_gmz_n
 
 Produce `results/final_eval/final_eval.md` e `final_eval.json`. Per ogni condizione e budget B riporta il successo (media ± std sui seed), l'IC 95% di Wilson sugli episodi aggregati e il path ratio (passi / cammino minimo, solo episodi riusciti). Con `--sims 2 4 8 16` è già la curva R(B) che servirà come baseline al passo 4.
 
+**Risultato** (ultimo checkpoint, 103 partenze × 3 seed, policy addestrata con B = 8):
+
+| condizione | B=2         | B=4         | B=8         | B=16        | IC95 B=16    | path ratio B=16 |
+| ---------- | ----------- | ----------- | ----------- | ----------- | ------------ | --------------- |
+| base       | 0.11 ± 0.09 | 0.97 ± 0.02 | 0.91 ± 0.13 | 0.50 ± 0.31 | [0.44, 0.55] | 1.00            |
+| eps0.2     | 0.06 ± 0.02 | 0.96 ± 0.01 | 0.80 ± 0.15 | 0.35 ± 0.07 | [0.30, 0.40] | 1.00            |
+| reach      | 0.04 ± 0.02 | 0.96 ± 0.05 | 0.82 ± 0.13 | 0.46 ± 0.31 | [0.40, 0.52] | 1.03            |
+
+**Lettura.**
+
+- `reach` non costa successo in modo misurabile: a B = 4 è uguale a `base` (0.96 contro 0.97), e a B = 8 la differenza (0.82 contro 0.91) sta dentro la varianza fra seed (Welch t ≈ 0.85). Il 0.70 contro 0.79 di prima era rumore dell'eval a 8 episodi. Quindi H1 è supportata per intero, e lo sweep del peso non serve più per il successo.
+- La curva R(B) non è monotona: picco a B = 4, calo a B = 8 e crollo a B = 16, per tutte e tre le condizioni. Con 4 azioni e B = 4, ogni azione riceve una visita, e la search è un lookahead a un passo (reward + valore dopo un passo di modello). Con B = 16 la search usa unroll più profondi. Ipotesi da verificare: l'errore del modello si accumula oltre l'orizzonte di training (unroll 5), e `next_state_acc` misura solo il passo 1, perciò `reach` non lo copre.
+- B = 2 è basso per costruzione: la Gumbel considera solo 2 azioni su 4.
+- Per il passo 4 questo conta. Su four_rooms 13×13 a B = 4 non c'è margine (0.97), e il margine c'è solo dove la search si rompe. Per misurare un prior topologico serve una mappa più grande o un orizzonte più lungo.
+
 Per i run futuri il config ha `--n_eval` (default 8) per alzare gli episodi della valutazione periodica, per esempio `--n_eval 32`. Costa tempo di eval, non di training.
 
 ## Prossimi passi concreti
