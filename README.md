@@ -182,6 +182,25 @@ Produce `results/diagnose/diagnose.md`, `diagnose.json` e `diagnose.png`, in tre
 - Se in B la search a B = 16 sta sotto il prior e rompe spesso prior ottimi, la search si fida di Q profonde sbagliate.
 - Se in C dominano le oscillazioni, il problema è il loop deterministico dell'argmax in eval più che il modello.
 
+**Risultato** (9 run del passo 3, ultimo checkpoint, media ± std su 3 seed; tabelle complete in `results/diagnose/diagnose.md`):
+
+|                                                   | base                      | eps0.2                    | reach                     |
+| ------------------------------------------------- | ------------------------- | ------------------------- | ------------------------- |
+| A. acc. stato k=1 / 5 / 10                        | 0.76 / 0.64 / 0.39        | 0.88 / 0.79 / 0.58        | **1.00 / 0.96 / 0.64**    |
+| A. deriva valore k=1 / 5 / 10                     | 0.04 / 0.10 / 0.15        | 0.03 / 0.09 / 0.17        | 0.04 / 0.08 / 0.12        |
+| B. azioni ottime: prior / Q 1 passo               | 0.83 / 0.96               | 0.91 / 0.97               | 0.86 / 0.97               |
+| B. azioni ottime: search B=4 / 8 / 16 / 32        | 0.96 / 0.97 / 0.93 / 0.89 | 0.96 / 0.97 / 0.89 / 0.83 | 0.97 / 0.94 / 0.94 / 0.90 |
+| C. successo B=4 / 8 / 16 / 32                     | 0.97 / 0.91 / 0.50 / 0.29 | 0.96 / 0.80 / 0.35 / 0.23 | 0.96 / 0.82 / 0.46 / 0.10 |
+| C. fallimenti a B=32: muro / oscillazione / ciclo | 0.40 / 0.60 / 0           | 0.31 / 0.69 / 0           | 0.32 / 0.68 / 0           |
+
+**Lettura.**
+
+1. **Non è la fedeltà degli stati.** Con `reach` lo stato immaginato è giusto al 96% anche a k = 5, eppure il calo con B è uguale alle altre condizioni.
+2. **È la precisione del valore rispetto al gap fra azioni.** Con γ = 0.97, il valore ottimo di un'azione buona supera quello di una cattiva di circa (1 − γ)·V* ≈ 0.02 (sbattere contro il muro) o 2(1 − γ)·V* ≈ 0.045 (allontanarsi), con V\* ≈ 0.75 in media. La deriva del valore dovuta al modello è già 0.04 a k = 1 e 0.07–0.10 a k = 3–5, cioè grande quanto il gap o più. A B = 4 la search è un lookahead a un passo, e il ranking regge (0.96–0.97 di azioni ottime). Con B più alto entrano valori più profondi e più rumorosi, e la Gumbel amplifica le differenze di Q in proporzione alle visite: le azioni ottime scendono a 0.83–0.90. La loss di `reach` allinea la proiezione SSL, non le feature che servono al valore, e infatti la deriva del valore resta.
+3. **La valutazione deterministica moltiplica l'errore.** Un'azione sbagliata in uno stato sul cammino è una trappola permanente: contro un muro lo stato non cambia e l'azione si ripete, fra due celle si oscilla. Infatti i fallimenti sono solo muro e oscillazione, mai cicli lunghi, e un 3–10% di decisioni sbagliate diventa il 50–90% di episodi falliti.
+
+**Correzioni possibili.** Una loss di consistenza del valore lungo l'unroll, v(g^k(h(o*t), a)) → v_target(h(o*{t+k})), estende il passo 3 dagli stati al valore. Un unroll di training più lungo (oggi 5). Un γ più basso, che allarga il gap ma cambia il problema.
+
 Controllo di coerenza: a B = 4, con 4 azioni, ogni azione riceve una visita, e la search deve coincidere con la "Q a un passo" (nel test sui run brevi coincide).
 
 ## Prossimi passi concreti
