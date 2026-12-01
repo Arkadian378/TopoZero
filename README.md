@@ -25,6 +25,7 @@ scripts/
   analyze_lightzero.py         slow loop su ogni checkpoint di un run LightZero (target encoder)
   compare_runs.py              confronto fra condizioni (passo 3): tabella media ± std sui seed + 4 curve
   eval_final.py                valutazione accurata del checkpoint finale: un episodio da ogni cella, budget B a scelta
+  diagnose_search.py           perche' piu' search fa peggio: modello a k passi, decisione alla radice, tipi di fallimento
   summarize.py, train_minimal.py
 results/                       json + figure (gates_final.png) dei run sotto
 ```
@@ -161,6 +162,27 @@ Produce `results/final_eval/final_eval.md` e `final_eval.json`. Per ogni condizi
 - Per il passo 4 questo conta. Su four_rooms 13×13 a B = 4 non c'è margine (0.97), e il margine c'è solo dove la search si rompe. Per misurare un prior topologico serve una mappa più grande o un orizzonte più lungo.
 
 Per i run futuri il config ha `--n_eval` (default 8) per alzare gli episodi della valutazione periodica, per esempio `--n_eval 32`. Costa tempo di eval, non di training.
+
+### Diagnosi del calo con più simulazioni (`scripts/diagnose_search.py`)
+
+```bash
+python -W ignore scripts/diagnose_search.py --runs lightzero/data_lz/four_rooms_gmz_ns8_ssl2.0_explore*_seed? \
+    --sims 4 8 16 32 --out results/diagnose --cuda
+```
+
+Produce `results/diagnose/diagnose.md`, `diagnose.json` e `diagnose.png`, in tre parti:
+
+- **A. World model a k passi (k = 1..10; il training usa unroll 5).** Da ogni cella, 16 sequenze di azioni casuali. Per ogni k misura l'accuratezza dello stato immaginato, la deriva del valore |v(g^k) − v(h(o vero))|, l'errore rispetto al valore ottimo V* = γ^(d−1), la correlazione di Spearman fra v e V*, e il reward predetto entrando e non entrando nel goal.
+- **B. Decisione alla radice, da ogni cella.** Frazione di azioni ottime (che accorciano il cammino minimo) per il prior (argmax della policy), per la Q a un passo del modello e per la search a ogni B. Misura anche quanto spesso la search a B alto cambia l'azione del prior, e quanto spesso rompe un prior che era ottimo.
+- **C. Episodi da ogni cella.** Successo e tipo di fallimento negli ultimi 20 passi: muro (1 cella), oscillazione (2 celle), ciclo (3 o più celle).
+
+**Come leggerla.**
+
+- Se in A l'accuratezza o la deriva del valore peggiorano molto dopo k = 5, il calo viene dall'errore composto del modello. Le correzioni sono un unroll più lungo in training, oppure la loss di reachability anche oltre k = 5.
+- Se in B la search a B = 16 sta sotto il prior e rompe spesso prior ottimi, la search si fida di Q profonde sbagliate.
+- Se in C dominano le oscillazioni, il problema è il loop deterministico dell'argmax in eval più che il modello.
+
+Controllo di coerenza: a B = 4, con 4 azioni, ogni azione riceve una visita, e la search deve coincidere con la "Q a un passo" (nel test sui run brevi coincide).
 
 ## Prossimi passi concreti
 
