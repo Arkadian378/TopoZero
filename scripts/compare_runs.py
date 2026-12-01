@@ -72,11 +72,11 @@ def main():
     titles = ["successo in eval", "accuratezza next-state (world model)",
               "gate F1 grafo immaginato", "gate F1 landmark (latente + replay)"]
     table = ["| condizione | seed | successo (2a meta') | acc. next-state (2a meta') | acc. next-state max | "
-             "gate F1 immaginato (2a meta') | gate F1 landmark (2a meta') |",
-             "|---|---|---|---|---|---|---|"]
+             "gate F1 immaginato (2a meta') | frac. ckpt F1 imm. >= 0.8 (2a meta') | gate F1 landmark (2a meta') |",
+             "|---|---|---|---|---|---|---|---|"]
     for ci, (c, runs) in enumerate(sorted(cond.items())):
         col = f"C{ci}"
-        S, A, AM, FI, FL = [], [], [], [], []
+        S, A, AM, FI, FG, FL = [], [], [], [], [], []
         for r in runs:
             ev = r["ev"]
             it, acc, f1i, f1l = r["topo"]
@@ -89,8 +89,9 @@ def main():
             axs[3].plot(it, f1l, color=col, alpha=.7, label=lab)
             A.append(late(it, acc)); AM.append(float(acc.max()))
             FI.append(late(it, f1i)); FL.append(late(it, f1l))
+            FG.append(late(it, (f1i >= 0.8).astype(float)))  # robusto ai salti della scelta di scala
         ms = lambda x: f"{np.nanmean(x):.2f} ± {np.nanstd(x):.2f}" if len(x) else "-"
-        table.append(f"| {c} | {len(runs)} | {ms(S)} | {ms(A)} | {ms(AM)} | {ms(FI)} | {ms(FL)} |")
+        table.append(f"| {c} | {len(runs)} | {ms(S)} | {ms(A)} | {ms(AM)} | {ms(FI)} | {ms(FG)} | {ms(FL)} |")
     for ax, t in zip(axs, titles):
         ax.set_title(t, fontsize=10); ax.set_xlabel("train iter"); ax.set_ylim(-0.05, 1.05)
     axs[0].legend(fontsize=7)

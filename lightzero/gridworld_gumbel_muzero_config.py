@@ -33,6 +33,8 @@ p.add_argument("--eps_end", type=float, default=0.05, help="eps finale (controll
 p.add_argument("--reach", type=float, default=0.0,
                help="peso loss contrastiva di reachability (passo 3; 0 = baseline). Richiede la patch.")
 p.add_argument("--reach_tau", type=float, default=0.1)
+p.add_argument("--n_eval", type=int, default=8,
+               help="episodi per valutazione periodica (8 = rumoroso; 32-64 consigliati, costa tempo)")
 p.add_argument("--print_exp_name", action="store_true", help="stampa il nome del run ed esce")
 args, _ = p.parse_known_args()
 
@@ -56,7 +58,7 @@ main_config = EasyDict(dict(
         stop_value=int(1e6),
         collector_env_num=collector_env_num,
         evaluator_env_num=evaluator_env_num,
-        n_evaluator_episode=8,
+        n_evaluator_episode=args.n_eval,
         manager=dict(shared_memory=False),
     ),
     policy=dict(

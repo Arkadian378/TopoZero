@@ -1,6 +1,6 @@
-# TopoZero: prototipo passi 1 e 2
+# TopoZero: prototipo passi 1, 2 e 3
 
-Questo è il prototipo dei primi due passi del piano: la baseline Gumbel MuZero su LightZero e lo slow loop topologico offline sul grafo di reachability, con il confronto fra gate trovati e porte vere. Riferimento: `Topological_MuZero_compilato.pdf`, cap. 6.1, 7, 8.2, 8.3 e 11.
+Questo è il prototipo dei primi tre passi del piano: la baseline Gumbel MuZero su LightZero, lo slow loop topologico offline sul grafo di reachability (con il confronto fra gate trovati e porte vere) e la loss contrastiva di reachability sul world model. Riferimento: `Topological_MuZero_compilato.pdf`, cap. 6.1, 7, 8.2, 8.3 e 11.
 
 ## Nota importante sull'esplorazione (patch LightZero)
 
@@ -23,6 +23,8 @@ lightzero/
 scripts/
   sanity_random_walk.py        slow loop su replay casuale, tutti i layout, 5 seed
   analyze_lightzero.py         slow loop su ogni checkpoint di un run LightZero (target encoder)
+  compare_runs.py              confronto fra condizioni (passo 3): tabella media ± std sui seed + 4 curve
+  eval_final.py                valutazione accurata del checkpoint finale: un episodio da ogni cella, budget B a scelta
   summarize.py, train_minimal.py
 results/                       json + figure (gates_final.png) dei run sotto
 ```
@@ -116,12 +118,41 @@ Produce `results/step3/step3_summary.md` e `results/step3/step3_curves.png`. Le 
 
 **Smoke test** (CPU, 2k step, 1 seed, non è un risultato): next_state_acc 0.80 con `reach` contro 0.26 senza.
 
+**Risultato** (four_rooms, 8 sim, 100k step, 3 seed, media ± std sulla seconda metà del training):
+
+| condizione | successo    | acc. next-state | acc. next-state max | gate F1 immaginato | gate F1 landmark |
+| ---------- | ----------- | --------------- | ------------------- | ------------------ | ---------------- |
+| base       | 0.79 ± 0.03 | 0.79 ± 0.09     | 0.94 ± 0.02         | 0.42 ± 0.28        | 0.97 ± 0.04      |
+| eps0.2     | 0.73 ± 0.06 | 0.90 ± 0.03     | 0.97 ± 0.02         | 0.67 ± 0.13        | 0.93 ± 0.04      |
+| reach      | 0.70 ± 0.12 | **0.97 ± 0.02** | 0.99 ± 0.00         | **0.80 ± 0.09**    | 0.99 ± 0.01      |
+
+**Lettura.**
+
+- H1 è supportata nella direzione prevista: con `reach` il world model non degrada (0.97 contro 0.79) e il grafo immaginato ritrova le porte più spesso (0.80 contro 0.42).
+- Più esplorazione recupera una parte del degrado (0.90). Il degrado quindi dipende in parte dai dati, ma la loss va oltre.
+- Con 3 seed le differenze sono indicative, non significative (Welch t ≈ 3.4 sull'accuratezza, df ≈ 2).
+- Possibile costo sul successo (0.70 ± 0.12 contro 0.79 ± 0.03), da verificare con più episodi di eval e uno sweep del peso (`--reach 0.25 / 0.5`).
+- Il gate F1 immaginato salta fra checkpoint vicini (la scelta di scala è a soglia: una porta in più o in meno cambia molto l'F1). `compare_runs.py` riporta anche la **frazione di checkpoint con F1 immaginato ≥ 0.8**, che è più stabile della media.
+
+### Valutazione accurata dei checkpoint finali (`scripts/eval_final.py`)
+
+Il successo sopra viene dall'evaluator di LightZero: 8 episodi da partenze casuali ogni 500 iterazioni. Ogni punto ha quindi un errore standard di circa 0.15, e le curve oscillano fra 0 e 1. Non basta per dire se `reach` costa successo. `eval_final.py` prende l'ultimo checkpoint di ogni run e gioca **un episodio da ogni cella libera** (103 partenze su four_rooms, policy deterministica come nell'evaluator), anche a più budget di simulazioni.
+
+```bash
+python -W ignore scripts/eval_final.py --runs lightzero/data_lz/four_rooms_gmz_ns8_ssl2.0_explore*_seed? \
+    --sims 2 4 8 16 --out results/final_eval --cuda
+```
+
+Produce `results/final_eval/final_eval.md` e `final_eval.json`. Per ogni condizione e budget B riporta il successo (media ± std sui seed), l'IC 95% di Wilson sugli episodi aggregati e il path ratio (passi / cammino minimo, solo episodi riusciti). Con `--sims 2 4 8 16` è già la curva R(B) che servirà come baseline al passo 4.
+
+Per i run futuri il config ha `--n_eval` (default 8) per alzare gli episodi della valutazione periodica, per esempio `--n_eval 32`. Costa tempo di eval, non di training.
+
 ## Prossimi passi concreti
 
-- Far girare la baseline four-rooms fino a convergenza su GPU, o almeno su più core, con 3 seed e budget 2/4/8/16. Su questa macchina non era possibile.
-- Aggiungere esplorazione (eps-greedy in collect, già nel config LightZero, oppure RND) e verificare che la LCC del replay salga sopra il 90%.
-- Fare lo sweep su `t_diff`, numero di landmark e periodo di update, cioè RQ5.
-- Passo 3: loss di consistenza topologica fra grafo replay e grafo immaginato, solo dopo i punti sopra.
+1. **Subito:** `eval_final.py` sui 9 run del passo 3. Se `reach` ha lo stesso successo di `base` entro l'IC, H1 è supportata per intero.
+2. **Se `reach` costa successo:** sweep del peso, `--reach 0.25` e `--reach 0.5` (stessi 3 seed, `--n_eval 32`), per trovare il peso che tiene il world model fedele senza perdere successo.
+3. **Passo 4 (RQ2):** prior topologico alla radice della search Gumbel (bonus sui logit delle azioni che vanno verso un gate utile), con curve R(B) a B = 2/4/8/16 contro la baseline di `eval_final.py`.
+4. RQ5: sweep su `t_diff`, numero di landmark e periodo di update dello slow loop.
 
 ## Uso in locale (rapido)
 
