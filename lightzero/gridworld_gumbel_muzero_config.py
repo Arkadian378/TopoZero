@@ -33,17 +33,24 @@ p.add_argument("--eps_end", type=float, default=0.05, help="eps finale (controll
 p.add_argument("--reach", type=float, default=0.0,
                help="peso loss contrastiva di reachability (passo 3; 0 = baseline). Richiede la patch.")
 p.add_argument("--reach_tau", type=float, default=0.1)
+p.add_argument("--vcons", type=float, default=0.0,
+               help="peso consistenza del valore lungo l'unroll, v(g^k) -> v(h(o)) (passo 3b; richiede la patch)")
+p.add_argument("--unroll", type=int, default=5, help="num_unroll_steps del training")
 p.add_argument("--n_eval", type=int, default=8,
                help="episodi per valutazione periodica (8 = rumoroso; 32-64 consigliati, costa tempo)")
 p.add_argument("--print_exp_name", action="store_true", help="stampa il nome del run ed esce")
-args, _ = p.parse_known_args()
+args, _unknown = p.parse_known_args()
+if any(u.startswith("--") for u in _unknown):
+    sys.exit(f"ERRORE: argomenti non riconosciuti {_unknown}: config vecchio? Copia la versione aggiornata.")
 
 from topozero.envs.gridworld import GridWorld  # noqa: E402
 
 obs_dim = GridWorld(args.layout).obs_dim
 exp_name = (f"data_lz/{args.layout}_gmz_ns{args.sims}_ssl{args.ssl}{'_explore' if args.explore else ''}"
             f"{f'_eps{args.eps_end}' if args.eps_end != 0.05 else ''}"
-            f"{f'_reach{args.reach}' if args.reach > 0 else ''}_seed{args.seed}")
+            f"{f'_reach{args.reach}' if args.reach > 0 else ''}"
+            f"{f'_vcons{args.vcons}' if args.vcons > 0 else ''}"
+            f"{f'_u{args.unroll}' if args.unroll != 5 else ''}_seed{args.seed}")
 if args.print_exp_name:
     print(exp_name.split("/")[-1])
     sys.exit(0)
@@ -67,7 +74,7 @@ main_config = EasyDict(dict(
             action_space_size=4,
             model_type="mlp",
             latent_state_dim=64,
-            self_supervised_learning_loss=args.ssl > 0 or args.reach > 0,
+            self_supervised_learning_loss=args.ssl > 0 or args.reach > 0 or args.vcons > 0,
             discrete_action_encoding_type="one_hot",
             norm_type="BN",
         ),
@@ -87,11 +94,12 @@ main_config = EasyDict(dict(
                  start=1.0, end=args.eps_end, decay=args.eps_decay),
         reach_loss_weight=args.reach,
         reach_tau=args.reach_tau,
+        vcons_loss_weight=args.vcons,
         num_simulations=args.sims,
         ssl_loss_weight=args.ssl,
         td_steps=10,
         discount_factor=0.97,
-        num_unroll_steps=5,
+        num_unroll_steps=args.unroll,
         reanalyze_ratio=0,
         n_episode=collector_env_num,
         eval_freq=int(500),

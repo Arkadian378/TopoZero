@@ -15,9 +15,12 @@ declare -A ARGS=( [base]="" [eps0.2]="--eps_end 0.2" [reach]="--reach $REACH" )
 for SEED in $SEEDS; do for C in base eps0.2 reach; do
   cd "$ROOT/lightzero"
   NAME=$(python gridworld_gumbel_muzero_config.py --layout "$LAYOUT" --sims "$SIMS" --seed "$SEED" ${ARGS[$C]} --print_exp_name)
-  # salta il training se il run esiste gia' ed e' arrivato a STEPS (ultima riga del collector)
-  if [ -f "data_lz/$NAME/log/collector/collector_logger.txt" ] && \
-     [ "$(grep total_envstep_count "data_lz/$NAME/log/collector/collector_logger.txt" | tail -1 | awk '{print $2}')" -ge "$STEPS" ] 2>/dev/null; then
+  # salta il training se il run esiste gia' ed e' completo: ultimo checkpoint >= 90% delle
+  # iterazioni attese (replay_ratio 0.25 -> STEPS/4). NB: se la cartella esiste, DI-engine
+  # NON la riusa ma ne crea una nuova con suffisso _AAMMGG_HHMMSS: per rifare un run da zero
+  # cancella prima la cartella vecchia.
+  LAST=$(ls "data_lz/$NAME/ckpt/" 2>/dev/null | sed -n 's/^iteration_\([0-9]*\)\.pth\.tar$/\1/p' | sort -n | tail -1 || true)
+  if [ -n "$LAST" ] && [ "$LAST" -ge $((STEPS * 9 / 40)) ]; then
     echo "=== $NAME gia' completo, salto il training ==="
   else
     echo "=== training $NAME ==="

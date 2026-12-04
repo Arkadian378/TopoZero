@@ -1,0 +1,407 @@
+[
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2_seed0",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2",
+  "train_iter": 24704,
+  "sims": 2,
+  "success": 0.06796116504854369,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2_seed0",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2",
+  "train_iter": 24704,
+  "sims": 4,
+  "success": 0.9805825242718447,
+  "n_episodes": 103,
+  "path_ratio": 1.0038778877887788
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2_seed0",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2",
+  "train_iter": 24704,
+  "sims": 8,
+  "success": 0.7669902912621359,
+  "n_episodes": 103,
+  "path_ratio": 1.032092626079968
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2_seed0",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2",
+  "train_iter": 24704,
+  "sims": 16,
+  "success": 0.34951456310679613,
+  "n_episodes": 103,
+  "path_ratio": 1.0138888888888888
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2_seed0",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2",
+  "train_iter": 24704,
+  "sims": 32,
+  "success": 0.0970873786407767,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2_seed1",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2",
+  "train_iter": 24640,
+  "sims": 2,
+  "success": 0.02912621359223301,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2_seed1",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2",
+  "train_iter": 24640,
+  "sims": 4,
+  "success": 0.9611650485436893,
+  "n_episodes": 103,
+  "path_ratio": 1.0037977817389583
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2_seed1",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2",
+  "train_iter": 24640,
+  "sims": 8,
+  "success": 0.6407766990291263,
+  "n_episodes": 103,
+  "path_ratio": 1.0020202020202018
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2_seed1",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2",
+  "train_iter": 24640,
+  "sims": 16,
+  "success": 0.42718446601941745,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2_seed1",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2",
+  "train_iter": 24640,
+  "sims": 32,
+  "success": 0.038834951456310676,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2_seed2",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2",
+  "train_iter": 24675,
+  "sims": 2,
+  "success": 0.06796116504854369,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2_seed2",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2",
+  "train_iter": 24675,
+  "sims": 4,
+  "success": 0.9514563106796117,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2_seed2",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2",
+  "train_iter": 24675,
+  "sims": 8,
+  "success": 1.0,
+  "n_episodes": 103,
+  "path_ratio": 1.001294498381877
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2_seed2",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2",
+  "train_iter": 24675,
+  "sims": 16,
+  "success": 0.2621359223300971,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2_seed2",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_eps0.2",
+  "train_iter": 24675,
+  "sims": 32,
+  "success": 0.5436893203883495,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0_seed0",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0",
+  "train_iter": 24613,
+  "sims": 2,
+  "success": 0.02912621359223301,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0_seed0",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0",
+  "train_iter": 24613,
+  "sims": 4,
+  "success": 1.0,
+  "n_episodes": 103,
+  "path_ratio": 1.006215063253898
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0_seed0",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0",
+  "train_iter": 24613,
+  "sims": 8,
+  "success": 0.7281553398058253,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0_seed0",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0",
+  "train_iter": 24613,
+  "sims": 16,
+  "success": 0.4854368932038835,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0_seed0",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0",
+  "train_iter": 24613,
+  "sims": 32,
+  "success": 0.1650485436893204,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0_seed1",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0",
+  "train_iter": 24643,
+  "sims": 2,
+  "success": 0.02912621359223301,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0_seed1",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0",
+  "train_iter": 24643,
+  "sims": 4,
+  "success": 0.8932038834951457,
+  "n_episodes": 103,
+  "path_ratio": 1.0882178208265165
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0_seed1",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0",
+  "train_iter": 24643,
+  "sims": 8,
+  "success": 0.7378640776699029,
+  "n_episodes": 103,
+  "path_ratio": 1.1050356076671866
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0_seed1",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0",
+  "train_iter": 24643,
+  "sims": 16,
+  "success": 0.8252427184466019,
+  "n_episodes": 103,
+  "path_ratio": 1.102983441011123
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0_seed1",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0",
+  "train_iter": 24643,
+  "sims": 32,
+  "success": 0.06796116504854369,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0_seed2",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0",
+  "train_iter": 24528,
+  "sims": 2,
+  "success": 0.06796116504854369,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0_seed2",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0",
+  "train_iter": 24528,
+  "sims": 4,
+  "success": 1.0,
+  "n_episodes": 103,
+  "path_ratio": 1.001294498381877
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0_seed2",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0",
+  "train_iter": 24528,
+  "sims": 8,
+  "success": 1.0,
+  "n_episodes": 103,
+  "path_ratio": 1.001294498381877
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0_seed2",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0",
+  "train_iter": 24528,
+  "sims": 16,
+  "success": 0.06796116504854369,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0_seed2",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore_reach1.0",
+  "train_iter": 24528,
+  "sims": 32,
+  "success": 0.06796116504854369,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_seed0",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore",
+  "train_iter": 24561,
+  "sims": 2,
+  "success": 0.02912621359223301,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_seed0",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore",
+  "train_iter": 24561,
+  "sims": 4,
+  "success": 0.970873786407767,
+  "n_episodes": 103,
+  "path_ratio": 1.0025833333333332
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_seed0",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore",
+  "train_iter": 24561,
+  "sims": 8,
+  "success": 1.0,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_seed0",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore",
+  "train_iter": 24561,
+  "sims": 16,
+  "success": 0.6504854368932039,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_seed0",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore",
+  "train_iter": 24561,
+  "sims": 32,
+  "success": 0.02912621359223301,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_seed1",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore",
+  "train_iter": 24579,
+  "sims": 2,
+  "success": 0.24271844660194175,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_seed1",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore",
+  "train_iter": 24579,
+  "sims": 4,
+  "success": 1.0,
+  "n_episodes": 103,
+  "path_ratio": 1.0038025889967637
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_seed1",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore",
+  "train_iter": 24579,
+  "sims": 8,
+  "success": 0.7281553398058253,
+  "n_episodes": 103,
+  "path_ratio": 1.0087777777777778
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_seed1",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore",
+  "train_iter": 24579,
+  "sims": 16,
+  "success": 0.06796116504854369,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_seed1",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore",
+  "train_iter": 24579,
+  "sims": 32,
+  "success": 0.05825242718446602,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_seed2",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore",
+  "train_iter": 24609,
+  "sims": 2,
+  "success": 0.06796116504854369,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_seed2",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore",
+  "train_iter": 24609,
+  "sims": 4,
+  "success": 0.9514563106796117,
+  "n_episodes": 103,
+  "path_ratio": 1.0026360544217687
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_seed2",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore",
+  "train_iter": 24609,
+  "sims": 8,
+  "success": 0.9902912621359223,
+  "n_episodes": 103,
+  "path_ratio": 1.002532679738562
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_seed2",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore",
+  "train_iter": 24609,
+  "sims": 16,
+  "success": 0.7669902912621359,
+  "n_episodes": 103,
+  "path_ratio": 1.0
+ },
+ {
+  "run": "four_rooms_gmz_ns8_ssl2.0_explore_seed2",
+  "condition": "four_rooms_gmz_ns8_ssl2.0_explore",
+  "train_iter": 24609,
+  "sims": 32,
+  "success": 0.7864077669902912,
+  "n_episodes": 103,
+  "path_ratio": 1.0016460905349793
+ }
+]
